@@ -111,6 +111,7 @@ export function installHeadlessRenderBridge(): void {
     }) {
       const ctx = ensureCanvas(width, height);
       let renderedCount = 0;
+      let pendingUpload: Promise<void> | null = null;
 
       for (let f = startFrame; f < endFrame; f++) {
         const t = Math.min(endSec, startSec + f / fps);
@@ -121,18 +122,25 @@ export function installHeadlessRenderBridge(): void {
           imageData.data.byteOffset,
           imageData.data.byteLength
         );
-        const copy = new Uint8Array(raw.byteLength);
-        copy.set(raw);
 
-        const res = await fetch(uploadUrl, {
+        if (pendingUpload) {
+          await pendingUpload;
+        }
+
+        pendingUpload = fetch(uploadUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/octet-stream' },
-          body: copy.buffer,
+          body: raw,
+        }).then((res) => {
+          if (!res.ok) {
+            throw new Error(`Bridge rejected frame ${f}: ${res.status}`);
+          }
         });
-        if (!res.ok) {
-          throw new Error(`Bridge rejected frame ${f}: ${res.status}`);
-        }
         renderedCount++;
+      }
+
+      if (pendingUpload) {
+        await pendingUpload;
       }
 
       return renderedCount;

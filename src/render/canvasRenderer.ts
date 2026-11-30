@@ -108,11 +108,26 @@ function roundRect(
   ctx.closePath();
 }
 
+const WRAP_CACHE = new Map<string, string[]>();
+const FIT_CACHE = new Map<string, number>();
+const MAX_TEXT_CACHE = 4000;
+
+function areFontsReady(): boolean {
+  return typeof document === 'undefined' || !document.fonts || document.fonts.status === 'loaded';
+}
+
 function wrapArabicText(
   ctx: CanvasRenderingContext2D,
   text: string,
   maxWidth: number
 ): string[] {
+  const canCache = areFontsReady();
+  const key = canCache ? `${ctx.font}|${maxWidth}|${text}` : '';
+  if (canCache) {
+    const cached = WRAP_CACHE.get(key);
+    if (cached) return cached;
+  }
+
   const words = text.split(' ');
   const lines: string[] = [];
   let current = '';
@@ -126,6 +141,11 @@ function wrapArabicText(
     }
   }
   if (current) lines.push(current);
+
+  if (canCache) {
+    if (WRAP_CACHE.size >= MAX_TEXT_CACHE) WRAP_CACHE.clear();
+    WRAP_CACHE.set(key, lines);
+  }
   return lines;
 }
 
@@ -148,13 +168,25 @@ function fitFontSize(
   minPx = 12,
   family = '"Cairo", sans-serif'
 ): number {
+  const canCache = areFontsReady();
+  const key = canCache ? `${weight}|${maxPx}|${minPx}|${maxWidth}|${family}|${text}` : '';
+  if (canCache) {
+    const cached = FIT_CACHE.get(key);
+    if (cached !== undefined) return cached;
+  }
+
   let size = maxPx;
   while (size > minPx) {
     ctx.font = `${weight} ${size}px ${family}`;
-    if (ctx.measureText(text).width <= maxWidth) return size;
+    if (ctx.measureText(text).width <= maxWidth) break;
     size -= 1;
   }
-  return minPx;
+  const result = Math.max(minPx, size);
+  if (canCache) {
+    if (FIT_CACHE.size >= MAX_TEXT_CACHE) FIT_CACHE.clear();
+    FIT_CACHE.set(key, result);
+  }
+  return result;
 }
 
 function drawFittedText(
