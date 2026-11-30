@@ -1,0 +1,6 @@
+{
+  "name": "مونتاج ستوديو — هل أصبح الذكاء الاصطناعي يسرق ألعاب المطورين؟",
+  "description": "استوديو مونتاج وعرض يوتيوب متكامل متزامن ثانية بثانية مع الصوت والسكريبت والمؤثرات الصوتية والخلفيات المتحركة.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

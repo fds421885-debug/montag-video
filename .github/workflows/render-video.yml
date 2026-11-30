@@ -1,0 +1,108 @@
+name: Render High-Res YouTube Video (4K / 1080p)
+
+on:
+  workflow_dispatch:
+    inputs:
+      resolution:
+        description: 'Output resolution'
+        required: true
+        default: '4k'
+        type: choice
+        options:
+          - 4k
+          - 1080p
+          - 720p
+      fps:
+        description: 'Frame rate'
+        required: true
+        default: '60'
+        type: choice
+        options:
+          - '60'
+          - '30'
+      scope:
+        description: 'Render scope (full video or single scene)'
+        required: true
+        default: 'full'
+        type: choice
+        options:
+          - full
+          - scene
+      scene_id:
+        description: 'Scene number (1-7) when scope=scene'
+        required: false
+        default: '1'
+        type: string
+      show_captions:
+        description: 'Burn Arabic captions into video'
+        required: false
+        default: 'true'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+      show_chapter_tag:
+        description: 'Show top-right chapter title tag'
+        required: false
+        default: 'true'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+      voice_vol:
+        description: 'Voice volume multiplier (0.0 - 1.5)'
+        required: false
+        default: '1.0'
+        type: string
+      sfx_vol:
+        description: 'Sound effects volume multiplier (0.0 - 1.2)'
+        required: false
+        default: '0.72'
+        type: string
+
+jobs:
+  render-video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install application dependencies
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+
+      - name: Install FFmpeg and Playwright Chromium
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-core
+          npm install --no-save playwright
+          npx playwright install chromium --with-deps
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Render ${{ inputs.resolution }} (${{ inputs.fps }}fps) MP4
+        run: |
+          node scripts/render-video.mjs \
+            --resolution=${{ inputs.resolution }} \
+            --fps=${{ inputs.fps }} \
+            --scope=${{ inputs.scope }} \
+            --sceneId=${{ inputs.scene_id }} \
+            --captions=${{ inputs.show_captions }} \
+            --chapterTag=${{ inputs.show_chapter_tag }} \
+            --voiceVol=${{ inputs.voice_vol }} \
+            --sfxVol=${{ inputs.sfx_vol }}
+
+      - name: Upload rendered MP4 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: youtube-montage-${{ inputs.resolution }}-${{ inputs.fps }}fps
+          path: dist-export/*.mp4
+          retention-days: 14
