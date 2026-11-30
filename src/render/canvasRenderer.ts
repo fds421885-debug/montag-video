@@ -1587,8 +1587,16 @@ function drawSegmentVisuals(
         ctx.fillStyle = t >= 24.3 ? '#EF4444' : '#FCA5A5';
         ctx.fillText(clockStr, 0, 12);
 
-        drawCard(ctx, -140, 48, 280, 42, 8, 'rgba(239, 68, 68, 0.16)', '#EF444488', 1.2);
-        drawWordByWordRTL(ctx, 'وقت قياسي صادم!', 0, 75, 250, 700, 18, 13, t, 24.3, 25.65, 'center', '#FECACA', '#FFFFFF');
+        const shockSt = staggerIn(t, 24.3, 0.3);
+        if (shockSt.active) {
+          ctx.save();
+          ctx.globalAlpha = alarm.alpha * shockSt.alpha;
+          ctx.translate(0, 69 + shockSt.slideY * 0.35);
+          ctx.scale(shockSt.scale, shockSt.scale);
+          drawCard(ctx, -140, -21, 280, 42, 8, 'rgba(239, 68, 68, 0.16)', '#EF444488', 1.2);
+          drawWordByWordRTL(ctx, 'وقت قياسي صادم!', 0, 6, 250, 700, 18, 13, t, 24.3, 25.65, 'center', '#FECACA', '#FFFFFF');
+          ctx.restore();
+        }
         ctx.restore();
 
         // Left Rival AI Clone Card (enters cleanly at 25.8s!)
@@ -1626,8 +1634,16 @@ function drawSegmentVisuals(
           ctx.fillText('CLONE_v1.0.exe', -144, -66);
 
           drawWordByWordRTL(ctx, 'نسخة تشبه لعبتك تمامًا', 0, 56, 320, 800, 19, 14, t, 25.85, 28.05, 'center', '#F8FAFC', '#A78BFA');
-          drawCard(ctx, -150, 74, 300, 34, 8, 'rgba(167, 139, 250, 0.16)', '#A78BFA', 1.2);
-          drawWordByWordRTL(ctx, 'صُنع بالذكاء الاصطناعي!', 0, 96, 280, 700, 15, 12, t, 28.15, 30.15, 'center', '#DDD6FE', '#FFFFFF');
+          const aiBadgeSt = staggerIn(t, 28.1, 0.3);
+          if (aiBadgeSt.active) {
+            ctx.save();
+            ctx.globalAlpha = alarm.alpha * aiSt.alpha * aiBadgeSt.alpha;
+            ctx.translate(0, 91 + aiBadgeSt.slideY * 0.3);
+            ctx.scale(aiBadgeSt.scale, aiBadgeSt.scale);
+            drawCard(ctx, -150, -17, 300, 34, 8, 'rgba(167, 139, 250, 0.16)', '#A78BFA', 1.2);
+            drawWordByWordRTL(ctx, 'صُنع بالذكاء الاصطناعي!', 0, 5, 280, 700, 15, 12, t, 28.15, 30.15, 'center', '#DDD6FE', '#FFFFFF');
+            ctx.restore();
+          }
           ctx.restore();
         }
         ctx.restore();
@@ -1643,33 +1659,40 @@ function drawSegmentVisuals(
         ctx.globalAlpha = split.alpha;
         ctx.translate(0, split.slideY);
 
-        // Top Exclamation Strip (word-by-word synced to "يا إخوان 4 ساعات و39 دقيقة!")
-        drawCard(ctx, cx - 320, cy - 186, 640, 52, 12, 'rgba(38, 11, 18, 0.96)', '#EF4444', 1.8);
-        drawWordByWordRTL(ctx, 'يا إخوان 4 ساعات و39 دقيقة!', cx, cy - 152, 600, 900, 26, 17, t, 30.55, 32.15, 'center', '#FFFFFF', '#FBBF24');
+        const dockBanner = easeInOutCubic(clamp((t - 31.7) / 0.35));
+        const bannerY = cy - 42 - dockBanner * 118;
 
-        // Right Card: You as Developer (1 Full Year)
-        const rightBar = easeOutCubic(clamp((t - 31.4) / 1.9));
-        const monthsDone = Math.max(1, Math.min(12, Math.round(rightBar * 12)));
-        ctx.save();
-        ctx.translate(cx + 210, cy + 20);
-        ctx.scale(split.scale, split.scale);
-        drawCard(ctx, -boxW / 2, -boxH / 2, boxW, boxH, 16, 'rgba(12, 22, 38, 0.95)', '#38BDF8', 2);
-        drawWordByWordRTL(ctx, 'أنت قضيت في تطوير لعبتك', 0, -76, boxW - 40, 700, 19, 14, t, 31.85, 33.4, 'center', '#7DD3FC', '#FFFFFF');
-        drawWordByWordRTL(ctx, 'سنة كاملة!', 0, -18, boxW - 40, 900, 44, 28, t, 32.2, 33.55, 'center', '#F8FAFC', '#38BDF8');
+        // Top Exclamation Strip (centered until Right Card enters at 31.8s!)
+        drawCard(ctx, cx - 320, bannerY - 26, 640, 52, 12, 'rgba(38, 11, 18, 0.96)', '#EF4444', 1.8);
+        drawWordByWordRTL(ctx, 'يا إخوان 4 ساعات و39 دقيقة!', cx, bannerY + 8, 600, 900, 26, 17, t, 30.55, 32.15, 'center', '#FFFFFF', '#FBBF24');
 
-        // 12-Month Effort Grid Blocks
-        for (let m = 0; m < 12; m++) {
-          const bx = boxW / 2 - 34 - m * 25.5;
-          const active = m < monthsDone;
-          drawCard(ctx, bx - 18, 30, 18, 22, 4, active ? '#38BDF8' : 'rgba(56, 189, 248, 0.16)');
+        // Right Card: You as Developer (1 Full Year — enters cleanly at 31.8s with its spoken text!)
+        const rightSt = staggerIn(t, 31.8, 0.36);
+        if (rightSt.active) {
+          const rightBar = easeOutCubic(clamp((t - 31.85) / 1.7));
+          const monthsDone = Math.max(1, Math.min(12, Math.round(rightBar * 12)));
+          ctx.save();
+          ctx.globalAlpha = split.alpha * rightSt.alpha;
+          ctx.translate(cx + 210, cy + 20 + rightSt.slideY * 0.45);
+          ctx.scale(rightSt.scale * (1 - split.outP * 0.12), rightSt.scale * (1 - split.outP * 0.12));
+          drawCard(ctx, -boxW / 2, -boxH / 2, boxW, boxH, 16, 'rgba(12, 22, 38, 0.95)', '#38BDF8', 2);
+          drawWordByWordRTL(ctx, 'أنت قضيت في تطوير لعبتك', 0, -76, boxW - 40, 700, 19, 14, t, 31.85, 33.4, 'center', '#7DD3FC', '#FFFFFF');
+          drawWordByWordRTL(ctx, 'سنة كاملة!', 0, -18, boxW - 40, 900, 44, 28, t, 32.2, 33.55, 'center', '#F8FAFC', '#38BDF8');
+
+          // 12-Month Effort Grid Blocks
+          for (let m = 0; m < 12; m++) {
+            const bx = boxW / 2 - 34 - m * 25.5;
+            const active = m < monthsDone;
+            drawCard(ctx, bx - 18, 30, 18, 22, 4, active ? '#38BDF8' : 'rgba(56, 189, 248, 0.16)');
+          }
+
+          ctx.direction = 'ltr';
+          ctx.textAlign = 'center';
+          ctx.font = '700 15px "JetBrains Mono", monospace';
+          ctx.fillStyle = '#94A3B8';
+          ctx.fillText(`MONTH ${monthsDone}/12 · 365 DAYS`, 0, 86);
+          ctx.restore();
         }
-
-        ctx.direction = 'ltr';
-        ctx.textAlign = 'center';
-        ctx.font = '700 15px "JetBrains Mono", monospace';
-        ctx.fillStyle = '#94A3B8';
-        ctx.fillText(`MONTH ${monthsDone}/12 · 365 DAYS`, 0, 86);
-        ctx.restore();
 
         // Left Card: Rival AI Clone (Few Hours!)
         const leftSt = staggerIn(t, 33.8, 0.38);
@@ -1877,10 +1900,12 @@ function drawSegmentVisuals(
         ctx.translate(cx, cy + intro.slideY);
         ctx.scale(intro.scale, intro.scale);
 
-        // Top Header Card docks smoothly when clip uploader enters at 54.65s
+        // Top Header Card expands cleanly from compact 1-line to 2-line when Freya's name arrives at 53.35s, then docks up at 54.6s
         const dockUp = easeInOutCubic(clamp((t - 54.6) / 0.4));
+        const nameReveal = easeInOutCubic(clamp((t - 53.35) / 0.35));
         const headerY = -50 - dockUp * 120;
-        drawCard(ctx, -350, headerY - 48, 700, 96, 16, 'rgba(9, 27, 30, 0.96)', '#14B8A6', 2);
+        const headerH = 68 + nameReveal * 28;
+        drawCard(ctx, -350, headerY - headerH / 2, 700, headerH, 16, 'rgba(9, 27, 30, 0.96)', '#14B8A6', 2);
 
         // Rotating Shader-Node Ring + FH Creator Avatar on Right
         ctx.save();
@@ -1890,18 +1915,18 @@ function drawSegmentVisuals(
         ctx.lineWidth = 2;
         ctx.setLineDash([8, 6]);
         ctx.beginPath();
-        ctx.arc(0, 0, 30, 0, Math.PI * 2);
+        ctx.arc(0, 0, 26 + nameReveal * 4, 0, Math.PI * 2);
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.restore();
 
         ctx.beginPath();
-        ctx.arc(296, headerY, 22, 0, Math.PI * 2);
+        ctx.arc(296, headerY, 20 + nameReveal * 2, 0, Math.PI * 2);
         ctx.fillStyle = '#0D9488';
         ctx.fill();
         ctx.direction = 'ltr';
         ctx.textAlign = 'center';
-        ctx.font = '900 16px "JetBrains Mono", monospace';
+        ctx.font = '900 15px "JetBrains Mono", monospace';
         ctx.fillStyle = '#F0FDFA';
         ctx.fillText('FH', 296, headerY + 5);
 
@@ -1909,17 +1934,19 @@ function drawSegmentVisuals(
         if (dSt.active) {
           ctx.save();
           ctx.globalAlpha = intro.alpha * dSt.alpha;
-          drawCard(ctx, -330, headerY - 22, 138, 36, 8, 'rgba(20, 184, 166, 0.18)', '#2DD4BF', 1.3);
+          drawCard(ctx, -330, headerY - 18, 138, 36, 8, 'rgba(20, 184, 166, 0.18)', '#2DD4BF', 1.3);
           ctx.direction = 'ltr';
           ctx.textAlign = 'center';
           ctx.font = '800 15px "JetBrains Mono", monospace';
           ctx.fillStyle = '#5EEAD4';
-          ctx.fillText('MARCH 2026', -261, headerY + 2);
+          ctx.fillText('MARCH 2026', -261, headerY + 5);
           ctx.restore();
         }
 
-        drawWordByWordRTL(ctx, 'القصة الأولى · مطورة الألعاب', 256, headerY - 12, 410, 700, 16, 12, t, 51.05, 54.4, 'right', '#99F6E4', '#FFFFFF');
-        drawWordByWordRTL(ctx, 'فريا هولمير · Freya Holmér', 256, headerY + 22, 410, 900, 27, 17, t, 53.6, 55.6, 'right', '#F8FAFC', '#2DD4BF');
+        drawWordByWordRTL(ctx, 'القصة الأولى · مطورة الألعاب', 256, headerY + 4 - nameReveal * 16, 410, 700, 18, 12, t, 51.05, 53.3, 'right', '#99F6E4', '#FFFFFF');
+        if (t >= 53.35) {
+          drawWordByWordRTL(ctx, 'فريا هولمير · Freya Holmér', 256, headerY + 22, 410, 900, 27, 17, t, 53.35, 55.6, 'right', '#F8FAFC', '#2DD4BF');
+        }
 
         // Animated Clip Uploader Card (54.8 -> 59.35)
         const upSt = staggerIn(t, 54.8, 0.38);
@@ -2395,56 +2422,82 @@ function drawSegmentVisuals(
 
       const quote = animWindow(t, 86.85, 94.35, 0.4, 0.3);
       if (quote.visible) {
+        const expandP = easeInOutCubic(clamp((t - 88.8) / 0.38));
         const toggleOff = easeInOutCubic(clamp((t - 89.2) / 0.45));
         const desirePct = Math.round(88 - 72 * easeOutCubic(clamp((t - 89.2) / 4.2)));
+        const cardH = 92 + expandP * 184;
+        const cardTop = -46 - expandP * 96;
+
         ctx.save();
         ctx.globalAlpha = quote.alpha;
         ctx.translate(cx, cy + quote.slideY);
         ctx.scale(quote.scale, quote.scale);
-        drawCard(ctx, -375, -142, 750, 276, 18, 'rgba(15, 23, 42, 0.96)', toggleOff > 0.5 ? '#F43F5E' : '#6366F1', 2);
+        drawCard(ctx, -375, cardTop, 750, cardH, 18, 'rgba(15, 23, 42, 0.96)', toggleOff > 0.5 ? '#F43F5E' : '#6366F1', 2);
 
-        // Top Creator Header
+        // Top Creator Header (centered while compact, anchors to top of card as quote expands at 88.8s!)
+        const hdrY = cardTop + 42;
         ctx.beginPath();
-        ctx.arc(330, -104, 20, 0, Math.PI * 2);
+        ctx.arc(330, hdrY, 20, 0, Math.PI * 2);
         ctx.fillStyle = '#4F46E5';
         ctx.fill();
         ctx.direction = 'ltr';
         ctx.textAlign = 'center';
         ctx.font = '800 14px "JetBrains Mono", monospace';
         ctx.fillStyle = '#FFFFFF';
-        ctx.fillText('FH', 330, -99);
+        ctx.fillText('FH', 330, hdrY + 5);
 
-        drawWordByWordRTL(ctx, 'وفريا عبّرت عن استيائها', 298, -100, 430, 800, 22, 15, t, 86.9, 88.75, 'right', '#A5B4FC', '#FFFFFF');
+        drawWordByWordRTL(ctx, 'وفريا عبّرت عن استيائها', 298, hdrY + 4, 430, 800, 22, 15, t, 86.9, 88.75, 'right', '#A5B4FC', '#FFFFFF');
 
-        // Decorative giant quote mark
-        ctx.direction = 'ltr';
-        ctx.textAlign = 'left';
-        ctx.font = '900 54px "Cairo", sans-serif';
-        ctx.fillStyle = 'rgba(129, 140, 248, 0.25)';
-        ctx.fillText('“', -346, -74);
+        // Compact mood badge on left during 86.85-88.85 so there is zero empty space
+        if (expandP < 0.95) {
+          ctx.save();
+          ctx.globalAlpha = quote.alpha * (1 - expandP);
+          drawCard(ctx, -346, hdrY - 16, 156, 32, 8, 'rgba(244, 63, 94, 0.16)', '#F43F5E88', 1.2);
+          ctx.direction = 'ltr';
+          ctx.textAlign = 'center';
+          ctx.font = '700 12px "JetBrains Mono", monospace';
+          ctx.fillStyle = '#FDA4AF';
+          ctx.fillText('DEV RESPONSE', -268, hdrY + 4);
+          ctx.restore();
+        }
 
-        // Word-by-word synced speech quote!
-        drawWordByWordRTL(ctx, 'مثل هذه التصرفات تقلل رغبتي في', 0, -28, 660, 800, 30, 19, t, 88.9, 91.5, 'center', '#F8FAFC', '#A5B4FC');
-        drawWordByWordRTL(ctx, 'مشاركة تقدم مشاريعي مع الجمهور', 0, 18, 660, 800, 30, 19, t, 91.5, 94.0, 'center', '#F8FAFC', '#F43F5E');
+        // Expanded Quote Body & Reaction Bar (enters cleanly at 88.85s with quote words!)
+        const qBodySt = staggerIn(t, 88.85, 0.34);
+        if (qBodySt.active) {
+          ctx.save();
+          ctx.globalAlpha = quote.alpha * qBodySt.alpha;
 
-        // Bottom Reaction Bar: Dropping Share Desire + Locking Toggle Switch
-        drawCard(ctx, -340, 62, 680, 48, 10, 'rgba(9, 13, 24, 0.92)', '#334155', 1.2);
-        ctx.direction = 'rtl';
-        ctx.textAlign = 'right';
-        ctx.fillStyle = '#CBD5E1';
-        drawFittedText(ctx, 'الحماس لمشاركة التقدم مع الجمهور:', 318, 91, 250, 700, 14, 11);
+          // Decorative giant quote mark
+          ctx.direction = 'ltr';
+          ctx.textAlign = 'left';
+          ctx.font = '900 54px "Cairo", sans-serif';
+          ctx.fillStyle = 'rgba(129, 140, 248, 0.25)';
+          ctx.fillText('“', -346, -74);
 
-        drawCard(ctx, -125, 76, 175, 20, 6, '#1E293B');
-        drawCard(ctx, -122, 79, Math.max(8, 169 * (desirePct / 100)), 14, 4, desirePct < 45 ? '#EF4444' : '#14B8A6');
+          // Word-by-word synced speech quote!
+          drawWordByWordRTL(ctx, 'مثل هذه التصرفات تقلل رغبتي في', 0, -28, 660, 800, 30, 19, t, 88.9, 91.5, 'center', '#F8FAFC', '#A5B4FC');
+          drawWordByWordRTL(ctx, 'مشاركة تقدم مشاريعي مع الجمهور', 0, 18, 660, 800, 30, 19, t, 91.5, 94.0, 'center', '#F8FAFC', '#F43F5E');
 
-        // Toggle switch on left flipping from SHARE ON -> LOCKED OFF at 89.2s
-        const swCol = toggleOff > 0.5 ? '#EF4444' : '#14B8A6';
-        drawCard(ctx, -322, 72, 168, 28, 8, `${swCol}22`, swCol, 1.3);
-        drawVectorLock(ctx, -304, 86, 13, swCol, toggleOff < 0.5);
-        ctx.direction = 'rtl';
-        ctx.textAlign = 'center';
-        ctx.fillStyle = swCol;
-        drawFittedText(ctx, toggleOff > 0.5 ? 'مشاركة مغلقة' : 'مشاركة متاحة', -226, 91, 120, 700, 13, 10);
+          // Bottom Reaction Bar: Dropping Share Desire + Locking Toggle Switch
+          drawCard(ctx, -340, 62, 680, 48, 10, 'rgba(9, 13, 24, 0.92)', '#334155', 1.2);
+          ctx.direction = 'rtl';
+          ctx.textAlign = 'right';
+          ctx.fillStyle = '#CBD5E1';
+          drawFittedText(ctx, 'الحماس لمشاركة التقدم مع الجمهور:', 318, 91, 250, 700, 14, 11);
+
+          drawCard(ctx, -125, 76, 175, 20, 6, '#1E293B');
+          drawCard(ctx, -122, 79, Math.max(8, 169 * (desirePct / 100)), 14, 4, desirePct < 45 ? '#EF4444' : '#14B8A6');
+
+          // Toggle switch on left flipping from SHARE ON -> LOCKED OFF at 89.2s
+          const swCol = toggleOff > 0.5 ? '#EF4444' : '#14B8A6';
+          drawCard(ctx, -322, 72, 168, 28, 8, `${swCol}22`, swCol, 1.3);
+          drawVectorLock(ctx, -304, 86, 13, swCol, toggleOff < 0.5);
+          ctx.direction = 'rtl';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = swCol;
+          drawFittedText(ctx, toggleOff > 0.5 ? 'مشاركة مغلقة' : 'مشاركة متاحة', -226, 91, 120, 700, 13, 10);
+          ctx.restore();
+        }
         ctx.restore();
       }
 
@@ -2456,8 +2509,16 @@ function drawSegmentVisuals(
         ctx.scale(comp.scale, comp.scale);
         drawCard(ctx, -172, -105, 344, 210, 14, 'rgba(15, 23, 42, 0.92)', '#475569', 1.8);
         drawWordByWordRTL(ctx, 'ملفات اللعبة الأصلية', 0, -34, 300, 800, 26, 17, t, 94.5, 97.4, 'center', '#94A3B8', '#F8FAFC');
-        drawCard(ctx, -108, 12, 216, 46, 10, 'rgba(239, 68, 68, 0.16)', '#EF4444', 1.5);
-        drawWordByWordRTL(ctx, 'لم يحتج إليها', 0, 41, 188, 700, 20, 14, t, 95.8, 98.8, 'center', '#FCA5A5', '#FFFFFF');
+        const noNeedSt = staggerIn(t, 95.8, 0.3);
+        if (noNeedSt.active) {
+          ctx.save();
+          ctx.globalAlpha = comp.alpha * noNeedSt.alpha;
+          ctx.translate(0, 35 + noNeedSt.slideY * 0.3);
+          ctx.scale(noNeedSt.scale, noNeedSt.scale);
+          drawCard(ctx, -108, -23, 216, 46, 10, 'rgba(239, 68, 68, 0.16)', '#EF4444', 1.5);
+          drawWordByWordRTL(ctx, 'لم يحتج إليها', 0, 6, 188, 700, 20, 14, t, 95.8, 98.8, 'center', '#FCA5A5', '#FFFFFF');
+          ctx.restore();
+        }
         ctx.restore();
 
         const leftSt = staggerIn(t, 99.8, 0.42);
@@ -2468,8 +2529,16 @@ function drawSegmentVisuals(
           ctx.scale(leftSt.scale * (1 - comp.outP * 0.12), leftSt.scale * (1 - comp.outP * 0.12));
           drawCard(ctx, -172, -105, 344, 210, 14, 'rgba(30, 27, 75, 0.94)', '#818CF8', 2);
           drawWordByWordRTL(ctx, 'عرض مرئي فقط', 0, -34, 300, 800, 26, 17, t, 99.85, 101.8, 'center', '#F8FAFC', '#818CF8');
-          drawCard(ctx, -124, 12, 248, 46, 10, 'rgba(16, 185, 129, 0.16)', '#34D399', 1.5);
-          drawWordByWordRTL(ctx, 'يكفي لاستنساخ الفكرة', 0, 41, 224, 700, 20, 14, t, 101.4, 104.2, 'center', '#6EE7B7', '#FFFFFF');
+          const enoughSt = staggerIn(t, 101.4, 0.3);
+          if (enoughSt.active) {
+            ctx.save();
+            ctx.globalAlpha = comp.alpha * leftSt.alpha * enoughSt.alpha;
+            ctx.translate(0, 35 + enoughSt.slideY * 0.3);
+            ctx.scale(enoughSt.scale, enoughSt.scale);
+            drawCard(ctx, -124, -23, 248, 46, 10, 'rgba(16, 185, 129, 0.16)', '#34D399', 1.5);
+            drawWordByWordRTL(ctx, 'يكفي لاستنساخ الفكرة', 0, 6, 224, 700, 20, 14, t, 101.4, 104.2, 'center', '#6EE7B7', '#FFFFFF');
+            ctx.restore();
+          }
           ctx.restore();
         }
       }
@@ -4729,10 +4798,10 @@ function drawSegmentVisuals(
           ctx.restore();
         });
 
-        // Central Golden AI Core Card (word-by-word synced with voiceover!)
+        // Central Golden AI Core Card (text begins immediately with card entrance!)
         drawCard(ctx, -162, -88, 324, 176, 18, 'rgba(24, 19, 9, 0.97)', '#FBBF24', 2.4);
-        drawWordByWordRTL(ctx, 'من أعظم الأدوات', 0, -24, 290, 900, 30, 20, t, 364.4, 366.15, 'center', '#FBBF24', '#FEF3C7');
-        drawWordByWordRTL(ctx, 'لمطوري الألعاب المبدعين', 0, 20, 290, 700, 20, 14, t, 366.2, 367.85, 'center', '#F8FAFC', '#FBBF24');
+        drawWordByWordRTL(ctx, 'من أعظم الأدوات', 0, -26, 290, 900, 30, 20, t, 363.4, 365.65, 'center', '#FBBF24', '#FEF3C7');
+        drawWordByWordRTL(ctx, 'لمطوري الألعاب المبدعين', 0, 20, 290, 700, 20, 14, t, 365.5, 367.7, 'center', '#F8FAFC', '#FBBF24');
         ctx.direction = 'ltr';
         ctx.textAlign = 'center';
         ctx.font = '700 12px "JetBrains Mono", monospace';
@@ -4746,6 +4815,10 @@ function drawSegmentVisuals(
       if (g2.visible) {
         const dialAngle = (t - 368.2) * 0.9;
         const pulse = 0.5 + 0.5 * Math.sin((t - 368.2) * 5);
+        const expandG2 = easeInOutCubic(clamp((t - 370.0) / 0.35));
+        const g2H = 132 + expandG2 * 84;
+        const g2Top = -66 - expandG2 * 42;
+
         ctx.save();
         ctx.globalAlpha = g2.alpha;
         ctx.translate(cx, cy + g2.slideY);
@@ -4765,19 +4838,35 @@ function drawSegmentVisuals(
         }
         ctx.restore();
 
-        drawCard(ctx, -320, -108, 640, 216, 16, 'rgba(11, 18, 30, 0.97)', '#38BDF8', 2.2);
+        drawCard(ctx, -320, g2Top, 640, g2H, 16, 'rgba(11, 18, 30, 0.97)', '#38BDF8', 2.2);
 
         // Clean check badge on top-right
-        drawVectorCheck(ctx, 250, -34, 22 + pulse * 1.5, '#34D399');
+        drawVectorCheck(ctx, 250, g2Top + 68, 22 + pulse * 1.5, '#34D399');
 
-        drawWordByWordRTL(ctx, 'المشكلة ليست في استخدام التقنية', -24, -24, 490, 900, 31, 20, t, 368.2, 370.4, 'center', '#7DD3FC', '#F8FAFC');
+        drawWordByWordRTL(ctx, 'المشكلة ليست في استخدام التقنية', -24, g2Top + 76, 490, 900, 31, 20, t, 368.2, 370.4, 'center', '#7DD3FC', '#F8FAFC');
 
-        // Bottom twin pill-free rectangular readouts (word-by-word)
-        drawCard(ctx, 22, 24, 256, 54, 10, 'rgba(16, 185, 129, 0.14)', '#10B981', 1.4);
-        drawWordByWordRTL(ctx, 'التقنية نفسها أداة محايدة', 150, 56, 232, 700, 16, 12, t, 370.1, 371.4, 'center', '#6EE7B7', '#FFFFFF');
+        // Bottom twin rectangular readouts enter smoothly WITH their words at 370.05s & 370.65s!
+        const b1St = staggerIn(t, 370.05, 0.3);
+        if (b1St.active) {
+          ctx.save();
+          ctx.globalAlpha = g2.alpha * b1St.alpha;
+          ctx.translate(150, 51 + b1St.slideY * 0.3);
+          ctx.scale(b1St.scale, b1St.scale);
+          drawCard(ctx, -128, -27, 256, 54, 10, 'rgba(16, 185, 129, 0.14)', '#10B981', 1.4);
+          drawWordByWordRTL(ctx, 'التقنية نفسها أداة محايدة', 0, 5, 232, 700, 16, 12, t, 370.1, 371.4, 'center', '#6EE7B7', '#FFFFFF');
+          ctx.restore();
+        }
 
-        drawCard(ctx, -278, 24, 256, 54, 10, 'rgba(56, 189, 248, 0.14)', '#38BDF8', 1.4);
-        drawWordByWordRTL(ctx, 'الاستخدام البنّاء مشروع', -150, 56, 232, 700, 16, 12, t, 370.7, 371.9, 'center', '#BAE6FD', '#FFFFFF');
+        const b2St = staggerIn(t, 370.65, 0.3);
+        if (b2St.active) {
+          ctx.save();
+          ctx.globalAlpha = g2.alpha * b2St.alpha;
+          ctx.translate(-150, 51 + b2St.slideY * 0.3);
+          ctx.scale(b2St.scale, b2St.scale);
+          drawCard(ctx, -128, -27, 256, 54, 10, 'rgba(56, 189, 248, 0.14)', '#38BDF8', 1.4);
+          drawWordByWordRTL(ctx, 'الاستخدام البنّاء مشروع', 0, 5, 232, 700, 16, 12, t, 370.7, 371.9, 'center', '#BAE6FD', '#FFFFFF');
+          ctx.restore();
+        }
         ctx.restore();
       }
 
@@ -4799,33 +4888,53 @@ function drawSegmentVisuals(
 
         // Right Card: Original Developer Effort
         drawCard(ctx, 132, -76, 250, 178, 14, 'rgba(20, 18, 10, 0.96)', '#FBBF24', 2);
-        drawWordByWordRTL(ctx, 'تعب المطور الأصلي', 257, -28, 220, 800, 20, 14, t, 372.3, 373.8, 'center', '#FBBF24', '#FFFFFF');
+        drawWordByWordRTL(ctx, 'تعب المطور الأصلي', 257, -28, 220, 800, 20, 14, t, 372.25, 373.7, 'center', '#FBBF24', '#FFFFFF');
         ctx.direction = 'ltr';
         ctx.textAlign = 'center';
         ctx.font = '800 28px "JetBrains Mono", monospace';
         ctx.fillStyle = '#F8FAFC';
         ctx.fillText('365 DAYS', 257, 18);
-        drawWordByWordRTL(ctx, 'جهد وابتكار وحقوق', 257, 62, 220, 600, 15, 12, t, 373.6, 375.0, 'center', '#FDE68A', '#FFFFFF');
+        const rightSubSt = staggerIn(t, 373.5, 0.28);
+        if (rightSubSt.active) {
+          ctx.save();
+          ctx.globalAlpha = g3.alpha * rightSubSt.alpha;
+          drawWordByWordRTL(ctx, 'جهد وابتكار وحقوق', 257, 62, 220, 600, 15, 12, t, 373.55, 375.0, 'center', '#FDE68A', '#FFFFFF');
+          ctx.restore();
+        }
 
-        // Left Card: Exploitation Attempt
-        drawCard(ctx, -382, -76, 250, 178, 14, 'rgba(38, 11, 16, 0.96)', '#EF4444', 2);
-        drawWordByWordRTL(ctx, 'استغلال دون حق', -257, -28, 220, 800, 20, 14, t, 373.4, 375.2, 'center', '#FCA5A5', '#FFFFFF');
-        ctx.direction = 'ltr';
-        ctx.textAlign = 'center';
-        ctx.font = '800 28px "JetBrains Mono", monospace';
-        ctx.fillStyle = '#EF4444';
-        ctx.fillText('NO CREDIT', -257, 18);
-        drawWordByWordRTL(ctx, 'نسخ وسلب للجهد', -257, 62, 220, 600, 15, 12, t, 374.8, 376.2, 'center', '#FECACA', '#FFFFFF');
+        // Left Card: Exploitation Attempt enters cleanly at 373.35s WITH its spoken text!
+        const leftCardSt = staggerIn(t, 373.35, 0.34);
+        if (leftCardSt.active) {
+          ctx.save();
+          ctx.globalAlpha = g3.alpha * leftCardSt.alpha;
+          ctx.translate(-257, 13 + leftCardSt.slideY * 0.4);
+          ctx.scale(leftCardSt.scale, leftCardSt.scale);
+          drawCard(ctx, -125, -89, 250, 178, 14, 'rgba(38, 11, 16, 0.96)', '#EF4444', 2);
+          drawWordByWordRTL(ctx, 'استغلال دون حق', 0, -41, 220, 800, 20, 14, t, 373.4, 375.2, 'center', '#FCA5A5', '#FFFFFF');
+          ctx.direction = 'ltr';
+          ctx.textAlign = 'center';
+          ctx.font = '800 28px "JetBrains Mono", monospace';
+          ctx.fillStyle = '#EF4444';
+          ctx.fillText('NO CREDIT', 0, 5);
+          const leftSubSt = staggerIn(t, 374.75, 0.28);
+          if (leftSubSt.active) {
+            ctx.save();
+            ctx.globalAlpha = g3.alpha * leftCardSt.alpha * leftSubSt.alpha;
+            drawWordByWordRTL(ctx, 'نسخ وسلب للجهد', 0, 49, 220, 600, 15, 12, t, 374.8, 376.2, 'center', '#FECACA', '#FFFFFF');
+            ctx.restore();
+          }
+          ctx.restore();
 
-        // Energy beam between them (blocked at center once shield slams down at 373.8s!)
-        ctx.strokeStyle = 'rgba(239, 68, 68, 0.4)';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(130, 12);
-        ctx.lineTo(stamped ? 18 : -130, 12);
-        ctx.stroke();
-        if (!stamped) {
-          drawSmoothPathOrb(ctx, 130, 12, -130, 12, (t - 372.2) * 1.5, 5, '#EF4444', g3.alpha);
+          // Energy beam between them (blocked at center once shield slams down at 373.8s!)
+          ctx.strokeStyle = 'rgba(239, 68, 68, 0.4)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(130, 12);
+          ctx.lineTo(stamped ? 18 : -130, 12);
+          ctx.stroke();
+          if (!stamped) {
+            drawSmoothPathOrb(ctx, 130, 12, -130, 12, (t - 373.35) * 1.5, 5, '#EF4444', g3.alpha);
+          }
         }
 
         // Center Shield & "خط أحمر!" Barrier (373.8s)
