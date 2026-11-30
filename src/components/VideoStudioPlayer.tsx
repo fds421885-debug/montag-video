@@ -235,12 +235,15 @@ export const VideoStudioPlayer: React.FC<VideoStudioPlayerProps> = ({
     const endSec = exportScope === 'scene' ? activeScene.end : duration;
     const targetDuration = Math.max(1, endSec - startSec);
 
-    // Resize canvas temporarily for target resolution (4K, 1080p, or 720p)
+    // Resize canvas temporarily for target resolution (4K, 2K, 1080p, or 720p)
     const prevW = canvas.width;
     const prevH = canvas.height;
     if (exportResolution === '4k') {
       canvas.width = 3840;
       canvas.height = 2160;
+    } else if (exportResolution === '2k') {
+      canvas.width = 2560;
+      canvas.height = 1440;
     } else if (exportResolution === '1080p') {
       canvas.width = 1920;
       canvas.height = 1080;
@@ -253,7 +256,7 @@ export const VideoStudioPlayer: React.FC<VideoStudioPlayerProps> = ({
       sfxEngine.initWithVideo(video);
       await sfxEngine.resume();
 
-      const canvasStream = canvas.captureStream(exportResolution === '4k' ? 30 : 30);
+      const canvasStream = canvas.captureStream(30);
       const audioStream = sfxEngine.getExportAudioStream();
       const tracks = [...canvasStream.getVideoTracks()];
       if (audioStream) {
@@ -273,9 +276,11 @@ export const VideoStudioPlayer: React.FC<VideoStudioPlayerProps> = ({
       const videoBitrate =
         exportResolution === '4k'
           ? 18_000_000
-          : exportResolution === '1080p'
-            ? 8_000_000
-            : 4_000_000;
+          : exportResolution === '2k'
+            ? 12_000_000
+            : exportResolution === '1080p'
+              ? 8_000_000
+              : 4_000_000;
 
       const recorder = new MediaRecorder(
         combinedStream,

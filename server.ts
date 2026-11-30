@@ -95,7 +95,10 @@ async function createApp() {
 
     const body = (req.body ?? {}) as Record<string, unknown>;
     const resolution =
-      body.resolution === '4k' || body.resolution === '1080p' || body.resolution === '720p'
+      body.resolution === '4k' ||
+      body.resolution === '2k' ||
+      body.resolution === '1080p' ||
+      body.resolution === '720p'
         ? body.resolution
         : '4k';
     const fps = body.fps === '30' || body.fps === 30 ? '30' : '60';

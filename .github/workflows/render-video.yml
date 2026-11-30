@@ -1,4 +1,4 @@
-name: Render High-Res YouTube Video (4K / 1080p)
+name: Render High-Res YouTube Video (4K / 2K / 1080p)
 
 on:
   workflow_dispatch:
@@ -10,6 +10,7 @@ on:
         type: choice
         options:
           - 4k
+          - 2k
           - 1080p
           - 720p
       fps:

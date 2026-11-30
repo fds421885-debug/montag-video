@@ -31,7 +31,7 @@ function parseArgs(argv) {
     const val = eqIdx >= 0 ? arg.slice(eqIdx + 1) : 'true';
     switch (key) {
       case 'resolution':
-        if (val === '4k' || val === '1080p' || val === '720p') opts.resolution = val;
+        if (val === '4k' || val === '2k' || val === '1080p' || val === '720p') opts.resolution = val;
         break;
       case 'fps':
         opts.fps = val === '30' ? 30 : 60;
@@ -71,6 +71,7 @@ function parseArgs(argv) {
 
 function getDimensions(resolution) {
   if (resolution === '4k') return { width: 3840, height: 2160, crf: '15' };
+  if (resolution === '2k') return { width: 2560, height: 1440, crf: '15' };
   if (resolution === '1080p') return { width: 1920, height: 1080, crf: '16' };
   return { width: 1280, height: 720, crf: '17' };
 }
@@ -285,7 +286,14 @@ async function main() {
     const totalFrames = Math.ceil(duration * opts.fps);
     const cpuCount = Math.max(1, os.cpus().length);
     const totalMemGb = os.totalmem() / (1024 ** 3);
-    const perWorkerMemGb = opts.resolution === '4k' ? 1.5 : opts.resolution === '1080p' ? 0.85 : 0.55;
+    const perWorkerMemGb =
+      opts.resolution === '4k'
+        ? 1.5
+        : opts.resolution === '2k'
+          ? 1.15
+          : opts.resolution === '1080p'
+            ? 0.85
+            : 0.55;
     const maxWorkersByRam = Math.max(1, Math.floor((totalMemGb - 1.5) / perWorkerMemGb));
     const workerCount = totalFrames >= 120 ? Math.min(4, cpuCount, maxWorkersByRam) : 1;
 
@@ -355,7 +363,7 @@ async function main() {
 
     // 3. Render video chunks in parallel across all workers
     console.log(`[render] Stage 4/5: Rendering & encoding ${workerCount} parallel chunk(s) -> ${outputPath}`);
-    const batchSize = opts.resolution === '4k' ? 24 : 40;
+    const batchSize = opts.resolution === '4k' ? 24 : opts.resolution === '2k' ? 30 : 40;
     const ffmpegThreads = String(Math.max(1, Math.ceil(cpuCount / workerCount)));
     let completedFrames = 0;
     let lastLoggedPct = -2;

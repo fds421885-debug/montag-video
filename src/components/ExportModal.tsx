@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { START_OFFSET, formatTimecode } from '../data/timeline';
 
-export type ExportResolution = '720p' | '1080p' | '4k';
+export type ExportResolution = '720p' | '1080p' | '2k' | '4k';
 export type ExportScope = 'scene' | 'full';
 
 interface GithubStatus {
@@ -209,7 +209,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         <div className="flex items-center justify-between gap-4">
           <div>
             <h2 className="text-lg font-extrabold text-slate-100">
-              تصدير الفيديو بدقة 4K و 1080p
+              تصدير الفيديو بدقة 4K و 2K و 1080p
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
               تصيير متزامن 100% مع الصوت الأصلي والمؤثرات الصوتية لكل حركة
@@ -299,10 +299,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
           <div>
             <p className="text-slate-300 font-semibold mb-2 text-xs">الدقة النهائية</p>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {(
                 [
                   { id: '4k', title: '4K Ultra HD', sub: '3840 × 2160' },
+                  { id: '2k', title: '2K QHD', sub: '2560 × 1440' },
                   { id: '1080p', title: '1080p Full HD', sub: '1920 × 1080' },
                   { id: '720p', title: '720p HD', sub: '1280 × 720' },
                 ] as const
@@ -471,7 +472,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                     تم تجهيز ملفات التصيير السحابي في المشروع بنجاح
                   </div>
                   <p className="text-slate-300 leading-relaxed">
-                    يرسل هذا الوضع مهمة تصيير إلى سيرفرات GitHub لتصيير كل إطار بدقة 4K / 1080p حقيقية (60fps + FFmpeg MP4) دون إسقاط أي إطار ودون الضغط على جهازك. لتفعيل الزر التلقائي:
+                    يرسل هذا الوضع مهمة تصيير إلى سيرفرات GitHub لتصيير كل إطار بدقة 4K / 2K / 1080p حقيقية (60fps + FFmpeg MP4) دون إسقاط أي إطار ودون الضغط على جهازك. لتفعيل الزر التلقائي:
                   </p>
                   <ol className="list-decimal list-inside space-y-1 text-slate-400">
                     <li>ارفع المشروع إلى مستودعك على GitHub (ملف التشغيل مرفق تلقائيًا داخل المستودع).</li>
