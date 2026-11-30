@@ -108,7 +108,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({
       const list = data.runs ?? [];
       setRuns(list);
       const hasActive = list.some(
-        (r) => r.status === 'queued' || r.status === 'in_progress' || r.status === 'waiting'
+        (r) =>
+          r.status === 'queued' ||
+          r.status === 'in_progress' ||
+          r.status === 'waiting' ||
+          r.status === 'requested' ||
+          r.status === 'pending'
       );
       setPolling(hasActive);
     } catch {

@@ -63,7 +63,7 @@ on:
 jobs:
   render-video:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 360
 
     steps:
       - name: Checkout repository
@@ -76,7 +76,7 @@ jobs:
 
       - name: Install application dependencies
         run: |
-          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          if [ -f package-lock.json ]; then npm ci || npm install; else npm install; fi
 
       - name: Install FFmpeg and Playwright Chromium
         run: |
@@ -89,6 +89,8 @@ jobs:
         run: npm run build
 
       - name: Render ${{ inputs.resolution }} (${{ inputs.fps }}fps) MP4
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
         run: |
           node scripts/render-video.mjs \
             --resolution=${{ inputs.resolution }} \
@@ -105,4 +107,5 @@ jobs:
         with:
           name: youtube-montage-${{ inputs.resolution }}-${{ inputs.fps }}fps
           path: dist-export/*.mp4
+          if-no-files-found: error
           retention-days: 14

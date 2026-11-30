@@ -94,10 +94,15 @@ function startPreviewServer() {
     shell: false,
   });
 
+  let stderrLog = '';
+  child.stderr?.on('data', (chunk) => {
+    stderrLog = (stderrLog + chunk.toString()).slice(-2000);
+  });
+
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
-      reject(new Error('Timed out waiting for Vite preview server'));
-    }, 15000);
+      reject(new Error(`Timed out waiting for Vite preview server. Logs: ${stderrLog}`));
+    }, 30000);
 
     const checkReady = async () => {
       try {
@@ -116,6 +121,12 @@ function startPreviewServer() {
     child.on('error', (err) => {
       clearTimeout(timer);
       reject(err);
+    });
+    child.on('exit', (code) => {
+      if (code !== null && code !== 0) {
+        clearTimeout(timer);
+        reject(new Error(`Vite preview server exited early (code ${code}): ${stderrLog}`));
+      }
     });
     checkReady();
   });
@@ -141,15 +152,28 @@ async function writeChunkWithBackpressure(stream, buffer) {
   });
 }
 
-async function launchRenderPage() {
+async function launchRenderPage(workerIdx) {
   const browser = await chromium.launch({
     headless: true,
     args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
   });
   const page = await browser.newPage();
-  await page.goto('http://127.0.0.1:4173/?renderMode=1', { waitUntil: 'networkidle' });
+  page.on('pageerror', (err) => {
+    console.error(`[render][worker-${workerIdx}] Page error:`, err.message);
+  });
+  page.on('crash', () => {
+    console.error(`[render][worker-${workerIdx}] Chromium page crashed!`);
+  });
+  await page.goto('http://127.0.0.1:4173/?renderMode=1', { waitUntil: 'networkidle', timeout: 60000 });
   await page.evaluate(() => window.__MONTAGE_RENDER__.waitForFonts());
   return { browser, page };
+}
+
+function formatDurationSeconds(sec) {
+  const s = Math.max(0, Math.round(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return m > 0 ? `${m}m ${String(r).padStart(2, '0')}s` : `${r}s`;
 }
 
 async function main() {
@@ -158,11 +182,19 @@ async function main() {
   const outDir = path.join(ROOT, 'dist-export');
   fs.mkdirSync(outDir, { recursive: true });
 
+  if (!fs.existsSync(SOURCE_MEDIA)) {
+    throw new Error(`Source media file not found: ${SOURCE_MEDIA}`);
+  }
+
   const defaultName =
     opts.scope === 'scene'
       ? `scene-${opts.sceneId}-${opts.resolution}-${opts.fps}fps.mp4`
       : `youtube-montage-${opts.resolution}-${opts.fps}fps.mp4`;
   const outputPath = opts.out ? path.resolve(ROOT, opts.out) : path.join(outDir, defaultName);
+
+  if (fs.existsSync(outputPath)) {
+    fs.unlinkSync(outputPath);
+  }
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'montage-ci-'));
   const trimmedVoicePath = path.join(tmpDir, 'voice.wav');
@@ -174,7 +206,7 @@ async function main() {
   const ffmpegProcs = [];
 
   try {
-    console.log(`[render] Starting Vite preview server...`);
+    console.log(`[render] Stage 1/5: Starting Vite preview server...`);
     previewProc = await startPreviewServer();
 
     const frameByteSize = width * height * 4;
@@ -211,14 +243,14 @@ async function main() {
         const state = workerStates.get(workerId);
         if (!state || !state.stdin) {
           res.writeHead(500);
-          res.end('worker ffmpeg stdin not ready');
+          res.end(`Worker ${workerId} FFmpeg stdin is not ready`);
           return;
         }
         let offset = 0;
         for await (const chunk of req) {
           if (offset + chunk.length > state.frameBuf.length) {
             res.writeHead(413);
-            res.end('frame payload too large');
+            res.end(`Frame payload too large (${offset + chunk.length} > ${state.frameBuf.length})`);
             return;
           }
           chunk.copy(state.frameBuf, offset);
@@ -234,13 +266,15 @@ async function main() {
       res.end('not found');
     });
     bridgeServer.requestTimeout = 0;
+    bridgeServer.headersTimeout = 0;
+    bridgeServer.keepAliveTimeout = 60000;
 
     await new Promise((resolve) => bridgeServer.listen(0, '127.0.0.1', resolve));
     const bridgePort = bridgeServer.address().port;
     const bridgeBase = `http://127.0.0.1:${bridgePort}`;
 
-    console.log(`[render] Launching primary Chromium (${width}x${height} @ ${opts.fps}fps)...`);
-    const primary = await launchRenderPage();
+    console.log(`[render] Stage 2/5: Launching primary Chromium (${width}x${height} @ ${opts.fps}fps)...`);
+    const primary = await launchRenderPage(0);
     browsers.push(primary.browser);
 
     const { startSec, endSec } = await primary.page.evaluate(
@@ -250,13 +284,17 @@ async function main() {
     const duration = Math.max(0.5, endSec - startSec);
     const totalFrames = Math.ceil(duration * opts.fps);
     const cpuCount = Math.max(1, os.cpus().length);
-    const workerCount = totalFrames >= 120 ? Math.min(4, cpuCount) : 1;
+    const totalMemGb = os.totalmem() / (1024 ** 3);
+    const perWorkerMemGb = opts.resolution === '4k' ? 1.5 : opts.resolution === '1080p' ? 0.85 : 0.55;
+    const maxWorkersByRam = Math.max(1, Math.floor((totalMemGb - 1.5) / perWorkerMemGb));
+    const workerCount = totalFrames >= 120 ? Math.min(4, cpuCount, maxWorkersByRam) : 1;
 
     console.log(
-      `[render] Range: ${startSec.toFixed(2)}s -> ${endSec.toFixed(2)}s (${duration.toFixed(2)}s, ${totalFrames} frames, ${workerCount} parallel workers on ${cpuCount} CPUs)`
+      `[render] Range: ${startSec.toFixed(2)}s -> ${endSec.toFixed(2)}s (${duration.toFixed(2)}s, ${totalFrames} frames) | Workers: ${workerCount} (${cpuCount} CPUs, ${totalMemGb.toFixed(1)} GB RAM)`
     );
 
     // 1. Extract exact voice WAV slice
+    console.log(`[render] Stage 3/5: Extracting voice slice and synthesizing mixed audio WAV...`);
     await runCommand('ffmpeg', [
       '-y',
       '-loglevel',
@@ -278,11 +316,10 @@ async function main() {
     ]);
 
     // 2. Render exact mixed voice + WebAudio SFX stereo 48kHz WAV while launching extra workers
-    console.log(`[render] Mixing voice + procedural SFX & launching ${workerCount} render workers...`);
     const extraWorkerPromises = [];
     for (let w = 1; w < workerCount; w++) {
       extraWorkerPromises.push(
-        launchRenderPage().then((inst) => {
+        launchRenderPage(w).then((inst) => {
           browsers.push(inst.browser);
           return inst;
         })
@@ -317,11 +354,12 @@ async function main() {
     const workerPages = [primary.page, ...extraInstances.map((x) => x.page)];
 
     // 3. Render video chunks in parallel across all workers
-    console.log(`[render] Rendering & encoding ${workerCount} parallel video chunks -> ${outputPath}`);
+    console.log(`[render] Stage 4/5: Rendering & encoding ${workerCount} parallel chunk(s) -> ${outputPath}`);
     const batchSize = opts.resolution === '4k' ? 24 : 40;
-    const ffmpegThreads = String(Math.max(2, Math.ceil(cpuCount / workerCount) + 1));
+    const ffmpegThreads = String(Math.max(1, Math.ceil(cpuCount / workerCount)));
     let completedFrames = 0;
-    let lastLoggedPct = -5;
+    let lastLoggedPct = -2;
+    let lastLoggedMs = Date.now();
     const renderStartMs = Date.now();
 
     const chunkPaths = [];
@@ -359,17 +397,30 @@ async function main() {
             'veryfast',
             '-crf',
             crf,
+            '-x264-params',
+            'rc-lookahead=10',
             '-threads',
             ffmpegThreads,
             '-pix_fmt',
             'yuv420p',
+            '-colorspace',
+            'bt709',
+            '-color_primaries',
+            'bt709',
+            '-color_trc',
+            'bt709',
             '-video_track_timescale',
             '90000',
             chunkPath,
           ],
-          { stdio: ['pipe', 'inherit', 'inherit'], shell: false }
+          { stdio: ['pipe', 'ignore', 'pipe'], shell: false }
         );
         ffmpegProcs.push(proc);
+
+        let ffmpegErr = '';
+        proc.stderr?.on('data', (d) => {
+          ffmpegErr = (ffmpegErr + d.toString()).slice(-2000);
+        });
 
         workerStates.set(String(w), {
           stdin: proc.stdin,
@@ -377,43 +428,54 @@ async function main() {
         });
 
         const procDone = new Promise((resolve, reject) => {
-          proc.on('error', reject);
+          proc.on('error', (err) => reject(new Error(`FFmpeg worker ${w} spawn error: ${err.message}`)));
           proc.on('close', (code) => {
             if (code === 0) resolve();
-            else reject(new Error(`ffmpeg worker ${w} exited with code ${code}`));
+            else reject(new Error(`FFmpeg worker ${w} exited with code ${code}. ${ffmpegErr}`.trim()));
           });
         });
 
         for (let startFrame = chunkStart; startFrame < chunkEnd; startFrame += batchSize) {
           const endFrame = Math.min(chunkEnd, startFrame + batchSize);
-          await page.evaluate(
-            async (params) => {
-              await window.__MONTAGE_RENDER__.renderFramesToBridge(params);
-            },
-            {
-              uploadUrl: `${bridgeBase}/frame/${w}`,
-              width,
-              height,
-              startSec,
-              endSec,
-              fps: opts.fps,
-              startFrame,
-              endFrame,
-              options: {
-                showCaptions: opts.showCaptions,
-                showChapterTag: opts.showChapterTag,
+          try {
+            await page.evaluate(
+              async (params) => {
+                await window.__MONTAGE_RENDER__.renderFramesToBridge(params);
               },
-            }
-          );
+              {
+                uploadUrl: `${bridgeBase}/frame/${w}`,
+                width,
+                height,
+                startSec,
+                endSec,
+                fps: opts.fps,
+                startFrame,
+                endFrame,
+                options: {
+                  showCaptions: opts.showCaptions,
+                  showChapterTag: opts.showChapterTag,
+                },
+              }
+            );
+          } catch (err) {
+            throw new Error(
+              `Render worker ${w} failed at frames ${startFrame}-${endFrame}: ${err instanceof Error ? err.message : String(err)}`
+            );
+          }
 
           completedFrames += endFrame - startFrame;
+          const now = Date.now();
           const pct = Math.round((completedFrames / totalFrames) * 100);
-          if (pct >= lastLoggedPct + 5 || completedFrames === totalFrames) {
+          if (pct >= lastLoggedPct + 2 || now - lastLoggedMs >= 10000 || completedFrames === totalFrames) {
             lastLoggedPct = pct;
-            const elapsedSec = Math.max(0.1, (Date.now() - renderStartMs) / 1000);
-            const effectiveFps = (completedFrames / elapsedSec).toFixed(1);
+            lastLoggedMs = now;
+            const elapsedSec = Math.max(0.1, (now - renderStartMs) / 1000);
+            const rate = completedFrames / elapsedSec;
+            const remainingFrames = Math.max(0, totalFrames - completedFrames);
+            const etaSec = rate > 0 ? remainingFrames / rate : 0;
+            const rssMb = Math.round(process.memoryUsage().rss / (1024 * 1024));
             console.log(
-              `[render] Progress: ${pct}% (${completedFrames}/${totalFrames} frames @ ${effectiveFps} fps)`
+              `[render] Progress: ${pct}% (${completedFrames}/${totalFrames} frames | ${rate.toFixed(1)} fps | ETA: ${formatDurationSeconds(etaSec)} | Node RSS: ${rssMb} MB)`
             );
           }
         }
@@ -425,7 +487,7 @@ async function main() {
 
     // 4. Losslessly concatenate chunks and mux mixed-audio.wav into final MP4
     const validChunks = chunkPaths.filter(Boolean);
-    console.log(`[render] Muxing ${validChunks.length} video chunk(s) + 320k AAC audio -> ${outputPath}`);
+    console.log(`[render] Stage 5/5: Muxing ${validChunks.length} chunk(s) + 320k AAC audio -> ${outputPath}`);
 
     if (validChunks.length === 1) {
       await runCommand('ffmpeg', [
@@ -487,10 +549,16 @@ async function main() {
       ]);
     }
 
+    if (!fs.existsSync(outputPath)) {
+      throw new Error(`Expected output file was not created: ${outputPath}`);
+    }
     const stat = fs.statSync(outputPath);
+    if (stat.size < 64 * 1024) {
+      throw new Error(`Output MP4 file is unexpectedly small (${stat.size} bytes): ${outputPath}`);
+    }
     const totalElapsed = ((Date.now() - renderStartMs) / 1000).toFixed(1);
     console.log(
-      `[render] Completed in ${totalElapsed}s: ${outputPath} (${(stat.size / (1024 * 1024)).toFixed(2)} MB)`
+      `[render] Completed successfully in ${totalElapsed}s: ${outputPath} (${(stat.size / (1024 * 1024)).toFixed(2)} MB)`
     );
   } finally {
     for (const proc of ffmpegProcs) {
@@ -504,6 +572,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error('[render] Fatal error:', err);
+  console.error('[render] Fatal error:', err instanceof Error ? err.stack ?? err.message : err);
   process.exit(1);
 });

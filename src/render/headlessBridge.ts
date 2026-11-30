@@ -61,13 +61,18 @@ function ensureCanvas(width: number, height: number): CanvasRenderingContext2D {
 export function installHeadlessRenderBridge(): void {
   window.__MONTAGE_RENDER__ = {
     async waitForFonts() {
-      await Promise.all([
+      const loadAll = Promise.all([
         document.fonts.load('700 28px "Cairo"'),
         document.fonts.load('900 44px "Cairo"'),
         document.fonts.load('700 20px "JetBrains Mono"'),
         document.fonts.load('800 28px "Outfit"'),
-      ]);
-      await document.fonts.ready;
+      ]).then(() => document.fonts.ready);
+
+      const timeout = new Promise<void>((resolve) => {
+        setTimeout(resolve, 15000);
+      });
+
+      await Promise.race([loadAll, timeout]);
     },
 
     getTimelineRange(scope, sceneId) {
